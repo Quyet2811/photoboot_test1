@@ -1,1 +1,1456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life4Cuts Studio - Photobooth Hàn Quốc</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            cute: ['Quicksand', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fff1f5',
+              100: '#ffe4ec',
+              200: '#fecdd9',
+              300: '#fda4ba',
+              400: '#fb7195',
+              500: '#f43f6e',
+              600: '#e11d54',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & utility animations */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #fff1f5;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #fda4ba;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #fb7195;
+    }
 
+    @keyframes flashAnim {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .animate-flash {
+      animation: flashAnim 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* CSS Filters matching Canvas Filters */
+    .filter-normal { filter: none; }
+    .filter-bw { filter: grayscale(100%) contrast(1.18) brightness(1.04); }
+    .filter-vintage { filter: sepia(0.38) contrast(1.08) brightness(1.02) saturate(0.88); }
+    .filter-bright { filter: brightness(1.14) contrast(1.04) saturate(1.18); }
+    .filter-rosy { filter: brightness(1.08) contrast(1.02) saturate(1.22) hue-rotate(-8deg) sepia(0.12); }
+    .filter-cool { filter: brightness(1.05) contrast(1.06) saturate(1.1) hue-rotate(12deg); }
+
+    /* Interactive Sticker Drag Styling */
+    .sticker-node {
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .sticker-node:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-rose-50 via-pink-50 to-indigo-50 min-h-screen text-slate-800 font-sans selection:bg-brand-200 selection:text-brand-600">
+
+  <!-- Flash Overlay -->
+  <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 z-50"></div>
+
+  <!-- Toast Notification Box (No alert() allowed) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-pink-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-brand-500 to-pink-400 flex items-center justify-center text-white shadow-md shadow-pink-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <circle cx="12" cy="13" r="3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-cute font-bold text-lg sm:text-xl tracking-tight text-slate-900 flex items-center gap-1.5">
+            Life4Cuts <span class="text-brand-500">Studio</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-100 text-brand-600">KR Booth</span>
+          </h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Chụp ảnh lấy liền chuẩn Hàn Quốc</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="flex items-center bg-pink-100/70 p-1 rounded-2xl border border-pink-200/60">
+        <button id="tabCapture" onclick="switchView('capture')" class="px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm">
+          1. Chụp Ảnh
+        </button>
+        <button id="tabEdit" onclick="switchView('edit')" class="px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+          2. Trang Trí & Tải Về
+          <span id="photoReadyBadge" class="hidden w-2 h-2 rounded-full bg-brand-500 animate-ping"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== VIEW 1: CAMERA & CAPTURE STUDIO ==================== -->
+    <section id="captureView" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left/Center: Camera Preview & Shutter Controls (8 cols) -->
+      <div class="lg:col-span-8 flex flex-col gap-4">
+
+        <!-- Camera Top Toolbar -->
+        <div class="bg-white/90 backdrop-blur rounded-2xl p-3 sm:p-4 shadow-sm border border-pink-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Toggle Camera On/Off -->
+            <button id="btnToggleCam" onclick="toggleCamera()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+              <span id="camStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span id="camToggleText">Tắt Camera</span>
+            </button>
+
+            <!-- Mirror Mode Toggle -->
+            <button id="btnMirror" onclick="toggleMirror()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-pink-50 text-brand-600 border border-pink-200 hover:bg-pink-100 transition" title="Lật gương camera">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+              <span>Lật gương: <strong id="mirrorLabel">Bật</strong></span>
+            </button>
+
+            <!-- Sound Toggle -->
+            <button id="btnSound" onclick="toggleSound()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition" title="Bật/tắt âm thanh">
+              <span id="soundIcon">🔊</span>
+              <span class="hidden sm:inline" id="soundLabel">Âm thanh</span>
+            </button>
+          </div>
+
+          <!-- Camera Device Selector -->
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <label for="cameraSelect" class="text-xs font-medium text-slate-500 whitespace-nowrap">Thiết bị:</label>
+            <select id="cameraSelect" onchange="switchCameraDevice()" class="w-full sm:w-48 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-brand-400">
+              <option value="">Đang tìm camera...</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Video Viewport Container -->
+        <div class="relative w-full bg-slate-900 rounded-3xl overflow-hidden shadow-xl border-4 border-white aspect-[4/3] flex items-center justify-center group">
+          <!-- Video Stream -->
+          <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1] transition-all duration-300 filter-normal"></video>
+
+          <!-- Camera Off Placeholder -->
+          <div id="cameraOffPlaceholder" class="hidden absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-950 flex flex-col items-center justify-center text-center p-6">
+            <div class="w-16 h-16 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-3xl mb-3">📷</div>
+            <h3 class="text-white font-semibold text-base sm:text-lg">Camera đang tạm tắt hoặc chưa cấp quyền</h3>
+            <p class="text-slate-400 text-xs sm:text-sm max-w-md mt-1 mb-4">Hãy bật camera để bắt đầu chụp ảnh, hoặc tải ảnh có sẵn từ thiết bị của bạn lên.</p>
+            <div class="flex flex-wrap justify-center gap-3">
+              <button onclick="startCamera()" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold shadow-lg transition">
+                Bật Camera Ngay
+              </button>
+              <label class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold cursor-pointer transition">
+                Tải Ảnh Lên
+                <input type="file" id="fallbackUpload" accept="image/*" multiple class="hidden" onchange="handleManualUpload(event)" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Guide Grid Overlay (Rule of thirds subtle guide) -->
+          <div class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-20">
+            <div class="border-r border-b border-white/60"></div>
+            <div class="border-r border-b border-white/60"></div>
+            <div class="border-b border-white/60"></div>
+            <div class="border-r border-b border-white/60"></div>
+            <div class="border-r border-b border-white/60"></div>
+            <div class="border-b border-white/60"></div>
+            <div class="border-r border-white/60"></div>
+            <div class="border-r border-white/60"></div>
+            <div></div>
+          </div>
+
+          <!-- Active Filter Pill Badge -->
+          <div class="absolute top-4 left-4 bg-black/45 backdrop-blur-md text-white text-xs font-medium px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-white/15">
+            <span>✨ Bộ lọc:</span>
+            <span id="activeFilterBadge" class="font-semibold text-pink-200">Bình thường</span>
+          </div>
+
+          <!-- Progress Counter Pill during Multi-shot -->
+          <div id="shotProgressBadge" class="hidden absolute top-4 right-4 bg-brand-500/90 backdrop-blur-md text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full shadow-lg border border-white/30">
+            Tấm 1 / 4
+          </div>
+
+          <!-- Big Center Countdown Overlay -->
+          <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/25 backdrop-blur-[2px] flex flex-col items-center justify-center pointer-events-none">
+            <span id="countdownNumber" class="font-cute font-extrabold text-8xl sm:text-9xl text-white drop-shadow-[0_6px_24px_rgba(244,63,110,0.8)] animate-pop">3</span>
+            <span id="countdownSubtext" class="mt-2 px-4 py-1 rounded-full bg-black/50 text-white text-sm font-medium">Chuẩn bị tạo dáng nhé! ✨</span>
+          </div>
+        </div>
+
+        <!-- Real-Time Color Filters Bar -->
+        <div class="bg-white/90 backdrop-blur rounded-2xl p-4 shadow-sm border border-pink-100">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <span>🎨 Bộ Lọc Màu Trực Tiếp</span>
+            </h2>
+            <span class="text-xs text-slate-400">Áp dụng trực tiếp khi chụp</span>
+          </div>
+          <div id="filterButtonsContainer" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Shooting Settings, Shutter Button & Shot Slots (4 cols) -->
+      <div class="lg:col-span-4 flex flex-col gap-4">
+
+        <!-- Shooting Mode & Timer Card -->
+        <div class="bg-white/90 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-sm border border-pink-100 flex flex-col gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">📐 Bố Cục Khung Ảnh</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="setLayoutMode('strip4')" id="layout-strip4" class="layout-btn p-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 flex flex-col items-center gap-1 transition">
+                <div class="w-4 h-7 border-2 border-current rounded-sm flex flex-col justify-between p-0.5">
+                  <span class="block h-1 bg-current"></span>
+                  <span class="block h-1 bg-current"></span>
+                  <span class="block h-1 bg-current"></span>
+                </div>
+                <span class="text-xs font-bold">Dọc 1×4</span>
+              </button>
+
+              <button onclick="setLayoutMode('grid2x2')" id="layout-grid2x2" class="layout-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 flex flex-col items-center gap-1 transition">
+                <div class="w-6 h-7 border-2 border-current rounded-sm grid grid-cols-2 gap-0.5 p-0.5">
+                  <span class="bg-current"></span>
+                  <span class="bg-current"></span>
+                  <span class="bg-current"></span>
+                  <span class="bg-current"></span>
+                </div>
+                <span class="text-xs font-bold">Lưới 2×2</span>
+              </button>
+
+              <button onclick="setLayoutMode('single1')" id="layout-single1" class="layout-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 flex flex-col items-center gap-1 transition">
+                <div class="w-6 h-7 border-2 border-current rounded-sm p-0.5 flex">
+                  <span class="w-full h-full bg-current"></span>
+                </div>
+                <span class="text-xs font-bold">Đơn 1×1</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Countdown Timer Selection -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">⏱️ Thời Gian Đếm Ngược</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="setTimerDuration(3)" id="timer-3" class="timer-btn py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 font-bold text-sm transition">
+                3 giây
+              </button>
+              <button onclick="setTimerDuration(5)" id="timer-5" class="timer-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 font-bold text-sm transition">
+                5 giây
+              </button>
+              <button onclick="setTimerDuration(10)" id="timer-10" class="timer-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 font-bold text-sm transition">
+                10 giây
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary Capture CTA -->
+          <div class="pt-1 flex flex-col gap-2">
+            <button id="btnStartCapture" onclick="startCaptureSequence()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-brand-500 via-pink-500 to-rose-500 hover:from-brand-600 hover:to-rose-600 text-white font-cute font-bold text-base sm:text-lg shadow-lg shadow-pink-300/60 active:scale-[0.98] transition flex items-center justify-center gap-2.5">
+              <span class="text-xl">📸</span>
+              <span id="captureBtnLabel">Bắt Đầu Chụp (4 Tấm)</span>
+            </button>
+
+            <button id="btnCancelCapture" onclick="cancelCaptureSequence()" class="hidden w-full py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm transition">
+              Dừng Chụp
+            </button>
+          </div>
+        </div>
+
+        <!-- Captured Thumbnails Tray -->
+        <div class="bg-white/90 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-sm border border-pink-100">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">🎞️ Ảnh Đã Chụp (<span id="capturedCountLabel">0</span>/<span id="targetCountLabel">4</span>)</h3>
+            <button onclick="resetCapturedPhotos()" class="text-xs font-semibold text-rose-500 hover:text-rose-700 hover:underline">
+              Xóa hết
+            </button>
+          </div>
+
+          <div id="thumbnailsGrid" class="grid grid-cols-2 gap-2.5">
+            <!-- Slots generated dynamically -->
+          </div>
+
+          <!-- Proceed to Edit Button -->
+          <button id="btnGoToEditor" onclick="switchView('edit')" disabled class="mt-4 w-full py-3 px-4 rounded-xl bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-emerald-600 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span>Tiếp Tục Trang Trí Khung</span>
+            <span>→</span>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: FRAME CUSTOMIZATION, STICKERS & EXPORT ==================== -->
+    <section id="editView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Interactive Photostrip Preview Stage (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col items-center justify-center bg-white/70 backdrop-blur rounded-3xl p-4 sm:p-8 border border-pink-100 shadow-sm min-h-[540px]">
+
+        <div class="w-full flex items-center justify-between mb-4">
+          <span class="text-xs font-semibold text-slate-500 bg-white px-3 py-1.5 rounded-full border border-pink-100 shadow-xs">
+            💡 Mẹo: Kéo thả sticker trực tiếp lên khung ảnh
+          </span>
+          <button onclick="clearAllStickers()" class="text-xs font-semibold text-rose-500 hover:text-rose-700 bg-rose-50 px-3 py-1.5 rounded-full transition">
+            Xóa tất cả sticker
+          </button>
+        </div>
+
+        <!-- Photostrip Interactive Wrapper -->
+        <div class="relative flex items-center justify-center my-auto max-w-full overflow-hidden p-2">
+          <div id="photostripStage" class="relative shadow-2xl rounded-sm overflow-hidden select-none transition-all duration-200" style="width: 300px;">
+            <!-- High-DPI Preview Canvas rendered here -->
+            <canvas id="previewCanvas" class="block w-full h-auto pointer-events-none"></canvas>
+
+            <!-- Interactive Sticker Overlay Layer -->
+            <div id="stickerLayer" class="absolute inset-0 overflow-hidden"></div>
+          </div>
+        </div>
+
+        <!-- Selected Sticker Quick Controls (Scale / Rotate / Delete) -->
+        <div id="stickerControlBar" class="hidden mt-4 bg-white px-4 py-2.5 rounded-2xl shadow-md border border-pink-200 flex flex-wrap items-center justify-center gap-3 animate-pop">
+          <span class="text-xs font-bold text-slate-600">Chỉnh Sticker:</span>
+          <button onclick="adjustSelectedSticker('scale', -0.15)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold" title="Thu nhỏ">➖ Nhỏ</button>
+          <button onclick="adjustSelectedSticker('scale', 0.15)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold" title="Phóng to">➕ To</button>
+          <button onclick="adjustSelectedSticker('rotate', -15)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold" title="Xoay trái">↺ Xoay</button>
+          <button onclick="adjustSelectedSticker('rotate', 15)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold" title="Xoay phải">↻ Xoay</button>
+          <button onclick="deleteSelectedSticker()" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 text-xs font-bold">🗑️ Xóa</button>
+        </div>
+      </div>
+
+      <!-- Right: Frame Styling, Caption, Stickers & Download Controls (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- 1. Frame Color & Pattern Selector -->
+        <div class="bg-white/95 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-sm border border-pink-100">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">🎨 Màu Sắc & Họa Tiết Khung</h3>
+
+          <div class="grid grid-cols-4 sm:grid-cols-4 gap-2.5" id="frameThemesGrid">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 2. Footer Text & Date Stamp -->
+        <div class="bg-white/95 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-sm border border-pink-100 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">✍️ Chữ & Ngày Tháng Chân Khung</h3>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-600">
+              <input type="checkbox" id="toggleDateCheckbox" checked onchange="renderPhotostripCanvas()" class="rounded text-brand-500 focus:ring-brand-400" />
+              <span>Hiện ngày</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">Dòng chữ kỷ niệm</label>
+              <input type="text" id="frameCaptionInput" maxlength="28" value="LIFE4CUTS • SEOUL" oninput="renderPhotostripCanvas()" placeholder="Nhập lời nhắn..." class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-400 font-medium" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">Ngày chụp</label>
+              <input type="text" id="frameDateInput" maxlength="20" oninput="renderPhotostripCanvas()" class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-400 font-medium" />
+            </div>
+          </div>
+
+          <!-- Font Style Selector -->
+          <div class="flex items-center gap-2 pt-1">
+            <span class="text-xs font-medium text-slate-500">Kiểu chữ:</span>
+            <button onclick="setCaptionFont('sans')" id="font-sans" class="font-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-brand-100 text-brand-700 border border-brand-300">Hiện đại</button>
+            <button onclick="setCaptionFont('cute')" id="font-cute" class="font-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-transparent font-cute">Dễ thương</button>
+            <button onclick="setCaptionFont('serif')" id="font-serif" class="font-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-transparent font-serif italic">Cổ điển</button>
+          </div>
+        </div>
+
+        <!-- 3. Cute Sticker Picker -->
+        <div class="bg-white/95 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-sm border border-pink-100">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">🧸 Thêm Sticker Trang Trí</h3>
+            <span class="text-[11px] text-slate-400">Bấm để dán lên ảnh</span>
+          </div>
+
+          <div id="stickerPalette" class="grid grid-cols-6 sm:grid-cols-7 gap-2 max-h-40 overflow-y-auto p-1">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 4. Final Actions: Download & Retake -->
+        <div class="bg-white/95 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-md border border-pink-200 flex flex-col sm:flex-row gap-3">
+          <button onclick="retakeSession()" class="flex-1 py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition flex items-center justify-center gap-2">
+            <span>🔄</span>
+            <span>Chụp Lại</span>
+          </button>
+
+          <button onclick="downloadHighResPhotostrip()" class="flex-[2] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-brand-500 to-pink-500 hover:from-brand-600 hover:to-pink-600 text-white font-cute font-bold text-base shadow-lg shadow-pink-300/60 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <span>⬇️</span>
+            <span>Tải Ảnh Xuống (PNG)</span>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Offscreen Canvas for Capturing Video Frames -->
+  <canvas id="captureHelperCanvas" class="hidden"></canvas>
+
+  <script>
+    /**
+     * =========================================================================
+     * LIFE4CUTS STUDIO - APPLICATION STATE & CONFIGURATION
+     * =========================================================================
+     */
+    const FILTERS = [
+      { id: 'normal', name: 'Bình thường', cssClass: 'filter-normal', canvasFilter: 'none', previewBg: 'from-slate-200 to-slate-300' },
+      { id: 'bright', name: 'Hàn Quốc', cssClass: 'filter-bright', canvasFilter: 'brightness(1.14) contrast(1.04) saturate(1.18)', previewBg: 'from-pink-100 to-amber-100' },
+      { id: 'rosy', name: 'Hồng mơ', cssClass: 'filter-rosy', canvasFilter: 'brightness(1.08) contrast(1.02) saturate(1.22) hue-rotate(-8deg) sepia(0.12)', previewBg: 'from-rose-200 to-pink-300' },
+      { id: 'bw', name: 'Trắng đen', cssClass: 'filter-bw', canvasFilter: 'grayscale(100%) contrast(1.18) brightness(1.04)', previewBg: 'from-neutral-600 to-neutral-900' },
+      { id: 'vintage', name: 'Cổ điển', cssClass: 'filter-vintage', canvasFilter: 'sepia(0.38) contrast(1.08) brightness(1.02) saturate(0.88)', previewBg: 'from-amber-200 to-orange-300' },
+      { id: 'cool', name: 'Mát mẻ', cssClass: 'filter-cool', canvasFilter: 'brightness(1.05) contrast(1.06) saturate(1.1) hue-rotate(12deg)', previewBg: 'from-sky-200 to-indigo-300' },
+    ];
+
+    const FRAME_THEMES = [
+      { id: 'white', name: 'Trắng tinh', bg: '#ffffff', text: '#1e293b', pattern: 'solid', swatch: '#ffffff', border: '#e2e8f0' },
+      { id: 'black', name: 'Đen ngầu', bg: '#141416', text: '#f8fafc', pattern: 'solid', swatch: '#141416', border: '#334155' },
+      { id: 'pink', name: 'Hồng phấn', bg: '#ffd6e4', text: '#881337', pattern: 'solid', swatch: '#ffd6e4', border: '#fda4af' },
+      { id: 'babyblue', name: 'Xanh baby', bg: '#d8eeff', text: '#0c4a6e', pattern: 'solid', swatch: '#d8eeff', border: '#93c5fd' },
+      { id: 'cream', name: 'Kem sữa', bg: '#fdf6e7', text: '#78350f', pattern: 'solid', swatch: '#fdf6e7', border: '#fde68a' },
+      { id: 'lemon', name: 'Vàng chanh', bg: '#fef9c3', text: '#713f12', pattern: 'solid', swatch: '#fef9c3', border: '#fef08a' },
+      { id: 'gingham_pink', name: 'Caro hồng', bg: '#ffe4ec', text: '#9f1239', pattern: 'gingham', patternColor: '#ffb3c6', swatch: 'repeating-conic-gradient(#ffe4ec 0% 25%, #ffb3c6 0% 50%) 50% / 12px 12px', border: '#fda4af' },
+      { id: 'polka_blue', name: 'Chấm bi xanh', bg: '#e0f2fe', text: '#075985', pattern: 'polka', patternColor: '#7dd3fc', swatch: 'radial-gradient(#7dd3fc 25%, #e0f2fe 26%) 0 0 / 12px 12px', border: '#7dd3fc' },
+    ];
+
+    const STICKERS = [
+      '💖', '✨', '🎀', '🐰', '🧸', '🌸', '🍓',
+      '🕶️', '👑', '🦋', '🍀', '🌈', '🍒', '🐱',
+      '🐶', '💫', '💌', '🍰', '🌷', '🫧', '🔥',
+      '😍', '🥳', '✌️', '🫶', '⭐', '🎵', '💎'
+    ];
+
+    const state = {
+      stream: null,
+      isCameraOn: false,
+      isMirrored: true,
+      soundEnabled: true,
+      selectedDeviceId: '',
+      currentFilter: 'normal',
+      layoutMode: 'strip4', // 'strip4' | 'grid2x2' | 'single1'
+      timerSeconds: 3,
+      isCapturing: false,
+      captureAbortController: false,
+      capturedPhotos: [], // Array of dataURLs
+      frameTheme: 'white',
+      captionFont: 'sans',
+      stickers: [], // { id, emoji, xPct, yPct, scale, rotation }
+      selectedStickerId: null,
+    };
+
+    // DOM References
+    const videoEl = document.getElementById('videoPreview');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewCtx = previewCanvas.getContext('2d');
+    const stickerLayer = document.getElementById('stickerLayer');
+
+    /**
+     * =========================================================================
+     * INITIALIZATION
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', async () => {
+      // Set default today date (DD.MM.YYYY)
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      document.getElementById('frameDateInput').value = `${dd}.${mm}.${yyyy}`;
+
+      renderFilterButtons();
+      renderFrameThemeButtons();
+      renderStickerPalette();
+      updateThumbnailsUI();
+      await startCamera();
+    });
+
+    /**
+     * =========================================================================
+     * TOAST MESSAGE NOTIFICATION (Replaces alert())
+     * =========================================================================
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 animate-pop pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * =========================================================================
+     * SOUND SYNTHESIZER (Web Audio API - No external audio dependencies)
+     * =========================================================================
+     */
+    let audioCtx = null;
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeepSound(isFinal = false) {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isFinal ? 880 : 587.33, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (isFinal ? 0.25 : 0.14));
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + (isFinal ? 0.25 : 0.14));
+      } catch (e) { /* Ignore audio errors */ }
+    }
+
+    function playShutterSound() {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        // White noise burst + mechanical click
+        const bufferSize = audioCtx.sampleRate * 0.14;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1800;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.45, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.14);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) { /* Ignore audio errors */ }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = state.soundEnabled ? 'Âm thanh' : 'Tắt tiếng';
+      if (state.soundEnabled) playBeepSound(false);
+    }
+
+    /**
+     * =========================================================================
+     * WEBCAM MANAGEMENT (Start, Stop, Mirror, Enumerate Devices)
+     * =========================================================================
+     */
+    async function populateCameraDevices() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        const selectEl = document.getElementById('cameraSelect');
+        selectEl.innerHTML = '';
+
+        if (videoDevices.length === 0) {
+          selectEl.innerHTML = '<option value="">Không tìm thấy camera</option>';
+          return;
+        }
+
+        videoDevices.forEach((device, idx) => {
+          const opt = document.createElement('option');
+          opt.value = device.deviceId;
+          opt.textContent = device.label || `Camera ${idx + 1}`;
+          if (device.deviceId === state.selectedDeviceId) {
+            opt.selected = true;
+          }
+          selectEl.appendChild(opt);
+        });
+
+        if (!state.selectedDeviceId && videoDevices[0]) {
+          state.selectedDeviceId = videoDevices[0].deviceId;
+        }
+      } catch (err) {
+        console.warn('Could not enumerate devices:', err);
+      }
+    }
+
+    async function startCamera(deviceId = state.selectedDeviceId) {
+      stopCameraStreamOnly();
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Trình duyệt không hỗ trợ Webcam');
+        }
+
+        const constraints = {
+          video: deviceId
+            ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 960 } }
+            : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        state.stream = stream;
+        state.isCameraOn = true;
+
+        const activeTrack = stream.getVideoTracks()[0];
+        if (activeTrack && activeTrack.getSettings().deviceId) {
+          state.selectedDeviceId = activeTrack.getSettings().deviceId;
+        }
+
+        videoEl.srcObject = stream;
+        document.getElementById('cameraOffPlaceholder').classList.add('hidden');
+        updateCameraButtonUI(true);
+        await populateCameraDevices();
+      } catch (err) {
+        console.error('Camera Error:', err);
+        state.isCameraOn = false;
+        document.getElementById('cameraOffPlaceholder').classList.remove('hidden');
+        updateCameraButtonUI(false);
+        showToast('Không thể truy cập camera. Hãy cấp quyền hoặc tải ảnh lên nhé!', 'warning');
+      }
+    }
+
+    function stopCameraStreamOnly() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(track => track.stop());
+        state.stream = null;
+      }
+      videoEl.srcObject = null;
+    }
+
+    function toggleCamera() {
+      if (state.isCapturing) {
+        showToast('Đang trong quá trình chụp ảnh!', 'warning');
+        return;
+      }
+      if (state.isCameraOn) {
+        stopCameraStreamOnly();
+        state.isCameraOn = false;
+        document.getElementById('cameraOffPlaceholder').classList.remove('hidden');
+        updateCameraButtonUI(false);
+      } else {
+        startCamera();
+      }
+    }
+
+    function updateCameraButtonUI(isOn) {
+      const dot = document.getElementById('camStatusDot');
+      const text = document.getElementById('camToggleText');
+      if (isOn) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        text.textContent = 'Tắt Camera';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        text.textContent = 'Bật Camera';
+      }
+    }
+
+    function switchCameraDevice() {
+      const selectEl = document.getElementById('cameraSelect');
+      state.selectedDeviceId = selectEl.value;
+      if (state.isCameraOn) {
+        startCamera(state.selectedDeviceId);
+      }
+    }
+
+    function toggleMirror() {
+      state.isMirrored = !state.isMirrored;
+      document.getElementById('mirrorLabel').textContent = state.isMirrored ? 'Bật' : 'Tắt';
+      if (state.isMirrored) {
+        videoEl.classList.add('scale-x-[-1]');
+      } else {
+        videoEl.classList.remove('scale-x-[-1]');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * REAL-TIME FILTERS & LAYOUT CONTROLS
+     * =========================================================================
+     */
+    function renderFilterButtons() {
+      const container = document.getElementById('filterButtonsContainer');
+      container.innerHTML = FILTERS.map(f => {
+        const isActive = state.currentFilter === f.id;
+        return `
+          <button onclick="selectFilter('${f.id}')" id="filter-btn-${f.id}"
+            class="group flex flex-col items-center p-2 rounded-xl border-2 transition ${isActive ? 'border-brand-500 bg-brand-50/80 shadow-xs' : 'border-slate-100 bg-slate-50/60 hover:border-pink-200'}">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr ${f.previewBg} border border-white shadow-inner mb-1 group-hover:scale-105 transition"></div>
+            <span class="text-[11px] font-bold ${isActive ? 'text-brand-600' : 'text-slate-700'} text-center leading-tight">${f.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFilter(filterId) {
+      state.currentFilter = filterId;
+      const filterObj = FILTERS.find(f => f.id === filterId) || FILTERS[0];
+
+      // Update live video CSS class
+      FILTERS.forEach(f => videoEl.classList.remove(f.cssClass));
+      videoEl.classList.add(filterObj.cssClass);
+
+      document.getElementById('activeFilterBadge').textContent = filterObj.name;
+      renderFilterButtons();
+    }
+
+    function getTargetPhotoCount() {
+      return state.layoutMode === 'single1' ? 1 : 4;
+    }
+
+    function setLayoutMode(mode) {
+      if (state.isCapturing) return;
+      state.layoutMode = mode;
+
+      // Update button styles
+      document.querySelectorAll('.layout-btn').forEach(btn => {
+        btn.className = 'layout-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 flex flex-col items-center gap-1 transition';
+      });
+      const activeBtn = document.getElementById(`layout-${mode}`);
+      activeBtn.className = 'layout-btn p-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 flex flex-col items-center gap-1 transition';
+
+      const target = getTargetPhotoCount();
+      if (state.capturedPhotos.length > target) {
+        state.capturedPhotos = state.capturedPhotos.slice(0, target);
+      }
+
+      document.getElementById('targetCountLabel').textContent = target;
+      document.getElementById('captureBtnLabel').textContent = target === 1 ? 'Chụp Ngay (1 Tấm)' : 'Bắt Đầu Chụp (4 Tấm)';
+      updateThumbnailsUI();
+    }
+
+    function setTimerDuration(sec) {
+      if (state.isCapturing) return;
+      state.timerSeconds = sec;
+
+      document.querySelectorAll('.timer-btn').forEach(btn => {
+        btn.className = 'timer-btn py-2 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-pink-300 font-bold text-sm transition';
+      });
+      const activeBtn = document.getElementById(`timer-${sec}`);
+      activeBtn.className = 'timer-btn py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 font-bold text-sm transition';
+    }
+
+    /**
+     * =========================================================================
+     * CAPTURE SEQUENCE (COUNTDOWN, FLASH, AUDIO, FRAME SNAPSHOT)
+     * =========================================================================
+     */
+    function triggerFlashEffect() {
+      const flashEl = document.getElementById('flashOverlay');
+      flashEl.classList.remove('animate-flash');
+      void flashEl.offsetWidth; // Force reflow
+      flashEl.classList.add('animate-flash');
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function startCaptureSequence() {
+      if (!state.isCameraOn) {
+        showToast('Vui lòng bật Camera trước khi chụp!', 'warning');
+        return;
+      }
+      if (state.isCapturing) return;
+
+      ensureAudioContext();
+      const targetCount = getTargetPhotoCount();
+
+      // If already full, reset for fresh shoot
+      if (state.capturedPhotos.length >= targetCount) {
+        state.capturedPhotos = [];
+        updateThumbnailsUI();
+      }
+
+      state.isCapturing = true;
+      state.captureAbortController = false;
+
+      // Toggle UI state
+      document.getElementById('btnStartCapture').classList.add('hidden');
+      document.getElementById('btnCancelCapture').classList.remove('hidden');
+      const progressBadge = document.getElementById('shotProgressBadge');
+      const countdownOverlay = document.getElementById('countdownOverlay');
+      const countdownNumber = document.getElementById('countdownNumber');
+      const countdownSubtext = document.getElementById('countdownSubtext');
+
+      progressBadge.classList.remove('hidden');
+
+      while (state.capturedPhotos.length < targetCount) {
+        if (state.captureAbortController) break;
+
+        const currentShotNum = state.capturedPhotos.length + 1;
+        progressBadge.textContent = `Tấm ${currentShotNum} / ${targetCount}`;
+        countdownOverlay.classList.remove('hidden');
+
+        // Countdown loop
+        for (let s = state.timerSeconds; s >= 1; s--) {
+          if (state.captureAbortController) break;
+          countdownNumber.textContent = s;
+          countdownNumber.classList.remove('animate-pop');
+          void countdownNumber.offsetWidth;
+          countdownNumber.classList.add('animate-pop');
+          countdownSubtext.textContent = s === 1 ? 'Cười tươi lên nào! 📸' : `Tấm ${currentShotNum}/${targetCount} - Chuẩn bị tạo dáng!`;
+          playBeepSound(s === 1);
+          await sleep(1000);
+        }
+
+        if (state.captureAbortController) break;
+
+        // Hide countdown right before flash so it doesn't obscure anything
+        countdownOverlay.classList.add('hidden');
+
+        // Snap Photo
+        triggerFlashEffect();
+        playShutterSound();
+        const photoDataUrl = captureVideoFrame();
+        if (photoDataUrl) {
+          state.capturedPhotos.push(photoDataUrl);
+          updateThumbnailsUI();
+        }
+
+        // Pause briefly between shots if more remain
+        if (state.capturedPhotos.length < targetCount && !state.captureAbortController) {
+          await sleep(1100);
+        }
+      }
+
+      // Cleanup capture UI
+      state.isCapturing = false;
+      countdownOverlay.classList.add('hidden');
+      progressBadge.classList.add('hidden');
+      document.getElementById('btnStartCapture').classList.remove('hidden');
+      document.getElementById('btnCancelCapture').classList.add('hidden');
+
+      if (!state.captureAbortController && state.capturedPhotos.length >= targetCount) {
+        showToast('🎉 Đã chụp xong! Chuyển sang trang trí khung ảnh...', 'success');
+        document.getElementById('photoReadyBadge').classList.remove('hidden');
+        await sleep(650);
+        switchView('edit');
+      }
+    }
+
+    function cancelCaptureSequence() {
+      state.captureAbortController = true;
+      showToast('Đã dừng quá trình chụp.', 'info');
+    }
+
+    function captureVideoFrame() {
+      if (!videoEl.videoWidth || !videoEl.videoHeight) return null;
+
+      const helperCanvas = document.getElementById('captureHelperCanvas');
+      const ctx = helperCanvas.getContext('2d');
+
+      // Standard 4:3 crop from video stream for clean photobooth aspect ratio
+      const targetAspect = 4 / 3;
+      const vidW = videoEl.videoWidth;
+      const vidH = videoEl.videoHeight;
+      const vidAspect = vidW / vidH;
+
+      let sx = 0, sy = 0, sw = vidW, sh = vidH;
+      if (vidAspect > targetAspect) {
+        sw = vidH * targetAspect;
+        sx = (vidW - sw) / 2;
+      } else {
+        sh = vidW / targetAspect;
+        sy = (vidH - sh) / 2;
+      }
+
+      // Output high-res individual photo (1200x900)
+      helperCanvas.width = 1200;
+      helperCanvas.height = 900;
+
+      ctx.save();
+      // Apply active filter to canvas context
+      const filterObj = FILTERS.find(f => f.id === state.currentFilter) || FILTERS[0];
+      ctx.filter = filterObj.canvasFilter;
+
+      // Apply horizontal mirror if active
+      if (state.isMirrored) {
+        ctx.translate(helperCanvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, helperCanvas.width, helperCanvas.height);
+      ctx.restore();
+
+      return helperCanvas.toDataURL('image/jpeg', 0.94);
+    }
+
+    // Fallback manual upload if user doesn't have a webcam
+    function handleManualUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const target = getTargetPhotoCount();
+
+      files.slice(0, target - state.capturedPhotos.length).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          if (state.capturedPhotos.length < target) {
+            state.capturedPhotos.push(e.target.result);
+            updateThumbnailsUI();
+            if (state.capturedPhotos.length === target) {
+              showToast('Đã tải đủ ảnh! Bạn có thể qua bước trang trí.', 'success');
+            }
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function updateThumbnailsUI() {
+      const target = getTargetPhotoCount();
+      const grid = document.getElementById('thumbnailsGrid');
+      document.getElementById('capturedCountLabel').textContent = state.capturedPhotos.length;
+      document.getElementById('targetCountLabel').textContent = target;
+
+      grid.className = target === 1 ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-2 gap-2.5';
+
+      let html = '';
+      for (let i = 0; i < target; i++) {
+        const photo = state.capturedPhotos[i];
+        if (photo) {
+          html += `
+            <div class="relative group aspect-[4/3] rounded-xl overflow-hidden border-2 border-brand-300 bg-slate-100 shadow-xs animate-pop">
+              <img src="${photo}" alt="Tấm ${i + 1}" class="w-full h-full object-cover" />
+              <span class="absolute top-1.5 left-1.5 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">#${i + 1}</span>
+              <button onclick="removeSinglePhoto(${i})" title="Xóa tấm này"
+                class="opacity-0 group-hover:opacity-100 transition absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center shadow">
+                ✕
+              </button>
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="aspect-[4/3] rounded-xl border-2 border-dashed border-pink-200 bg-pink-50/40 flex flex-col items-center justify-center text-pink-300">
+              <span class="text-xs font-bold">#${i + 1}</span>
+              <span class="text-[10px]">Trống</span>
+            </div>
+          `;
+        }
+      }
+      grid.innerHTML = html;
+
+      const btnGo = document.getElementById('btnGoToEditor');
+      btnGo.disabled = state.capturedPhotos.length === 0;
+    }
+
+    function removeSinglePhoto(index) {
+      if (state.isCapturing) return;
+      state.capturedPhotos.splice(index, 1);
+      updateThumbnailsUI();
+    }
+
+    function resetCapturedPhotos() {
+      if (state.isCapturing) return;
+      state.capturedPhotos = [];
+      updateThumbnailsUI();
+      showToast('Đã xóa toàn bộ ảnh đã chụp.', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * VIEW SWITCHING (CAPTURE <-> EDITOR)
+     * =========================================================================
+     */
+    function switchView(viewName) {
+      const captureView = document.getElementById('captureView');
+      const editView = document.getElementById('editView');
+      const tabCapture = document.getElementById('tabCapture');
+      const tabEdit = document.getElementById('tabEdit');
+
+      if (viewName === 'capture') {
+        captureView.classList.remove('hidden');
+        editView.classList.add('hidden');
+        tabCapture.className = 'px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm';
+        tabEdit.className = 'px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+      } else {
+        if (state.capturedPhotos.length === 0) {
+          showToast('Hãy chụp ít nhất 1 tấm ảnh trước khi trang trí nhé!', 'warning');
+          return;
+        }
+        captureView.classList.add('hidden');
+        editView.classList.remove('hidden');
+        document.getElementById('photoReadyBadge').classList.add('hidden');
+        tabEdit.className = 'px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm flex items-center gap-1.5';
+        tabCapture.className = 'px-3.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+        adjustStageDimensions();
+        renderPhotostripCanvas();
+      }
+    }
+
+    function retakeSession() {
+      state.capturedPhotos = [];
+      state.stickers = [];
+      state.selectedStickerId = null;
+      renderStickersDOM();
+      updateThumbnailsUI();
+      switchView('capture');
+      showToast('Sẵn sàng chụp lượt mới!', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * PHOTOSTRIP RENDERING ENGINE (HIGH-RES CANVAS + PATTERNS + TEXT + STICKERS)
+     * =========================================================================
+     */
+    function renderFrameThemeButtons() {
+      const grid = document.getElementById('frameThemesGrid');
+      grid.innerHTML = FRAME_THEMES.map(theme => {
+        const isSelected = state.frameTheme === theme.id;
+        return `
+          <button onclick="selectFrameTheme('${theme.id}')"
+            class="flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition ${isSelected ? 'border-brand-500 bg-brand-50/70' : 'border-slate-100 hover:border-pink-200'}">
+            <span class="w-8 h-8 rounded-full shadow-inner border" style="background: ${theme.swatch}; border-color: ${theme.border};"></span>
+            <span class="text-[11px] font-semibold text-slate-700 text-center leading-tight">${theme.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFrameTheme(themeId) {
+      state.frameTheme = themeId;
+      renderFrameThemeButtons();
+      renderPhotostripCanvas();
+    }
+
+    function setCaptionFont(fontKey) {
+      state.captionFont = fontKey;
+      document.querySelectorAll('.font-btn').forEach(btn => {
+        btn.classList.remove('bg-brand-100', 'text-brand-700', 'border-brand-300');
+        btn.classList.add('bg-slate-100', 'text-slate-600', 'border-transparent');
+      });
+      const active = document.getElementById(`font-${fontKey}`);
+      active.classList.remove('bg-slate-100', 'text-slate-600', 'border-transparent');
+      active.classList.add('bg-brand-100', 'text-brand-700', 'border-brand-300');
+      renderPhotostripCanvas();
+    }
+
+    function adjustStageDimensions() {
+      const stage = document.getElementById('photostripStage');
+      if (state.layoutMode === 'strip4') {
+        stage.style.width = '250px';
+      } else if (state.layoutMode === 'grid2x2') {
+        stage.style.width = '360px';
+      } else {
+        stage.style.width = '340px';
+      }
+    }
+
+    function getPhotostripMetrics() {
+      // High-resolution export dimensions (300 DPI equivalent)
+      if (state.layoutMode === 'strip4') {
+        return {
+          width: 600,
+          height: 1820,
+          padding: 36,
+          gap: 24,
+          footerHeight: 160,
+          cols: 1,
+          rows: 4
+        };
+      } else if (state.layoutMode === 'grid2x2') {
+        return {
+          width: 1200,
+          height: 1060,
+          padding: 44,
+          gap: 28,
+          footerHeight: 150,
+          cols: 2,
+          rows: 2
+        };
+      } else {
+        return {
+          width: 900,
+          height: 820,
+          padding: 44,
+          gap: 0,
+          footerHeight: 145,
+          cols: 1,
+          rows: 1
+        };
+      }
+    }
+
+    function drawFrameBackground(ctx, width, height, theme) {
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, width, height);
+
+      if (theme.pattern === 'gingham') {
+        const size = 40;
+        ctx.fillStyle = theme.patternColor;
+        ctx.globalAlpha = 0.45;
+        for (let y = 0; y < height; y += size * 2) {
+          ctx.fillRect(0, y, width, size);
+        }
+        for (let x = 0; x < width; x += size * 2) {
+          ctx.fillRect(x, 0, size, height);
+        }
+        ctx.globalAlpha = 1.0;
+      } else if (theme.pattern === 'polka') {
+        const spacing = 48;
+        ctx.fillStyle = theme.patternColor;
+        ctx.globalAlpha = 0.65;
+        for (let y = 20; y < height; y += spacing) {
+          const offsetX = (Math.floor(y / spacing) % 2) * (spacing / 2);
+          for (let x = 20 + offsetX; x < width; x += spacing) {
+            ctx.beginPath();
+            ctx.arc(x, y, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1.0;
+      }
+    }
+
+    function loadImageAsync(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    async function renderPhotostripCanvas(includeStickersOnCanvas = false) {
+      const m = getPhotostripMetrics();
+      const theme = FRAME_THEMES.find(t => t.id === state.frameTheme) || FRAME_THEMES[0];
+
+      previewCanvas.width = m.width;
+      previewCanvas.height = m.height;
+
+      // 1. Draw Background & Pattern
+      drawFrameBackground(previewCtx, m.width, m.height, theme);
+
+      // 2. Calculate Slot Geometry
+      const innerW = m.width - m.padding * 2 - m.gap * (m.cols - 1);
+      const innerH = m.height - m.padding - m.footerHeight - m.gap * (m.rows - 1);
+      const slotW = innerW / m.cols;
+      const slotH = innerH / m.rows;
+
+      const totalSlots = m.cols * m.rows;
+
+      // 3. Draw Each Captured Photo
+      for (let i = 0; i < totalSlots; i++) {
+        const col = i % m.cols;
+        const row = Math.floor(i / m.cols);
+        const x = m.padding + col * (slotW + m.gap);
+        const y = m.padding + row * (slotH + m.gap);
+
+        const photoSrc = state.capturedPhotos[i] || state.capturedPhotos[0];
+        if (photoSrc) {
+          const img = await loadImageAsync(photoSrc);
+          if (img) {
+            // Center-crop image into slot aspect ratio
+            const imgAspect = img.width / img.height;
+            const slotAspect = slotW / slotH;
+            let sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (imgAspect > slotAspect) {
+              sw = img.height * slotAspect;
+              sx = (img.width - sw) / 2;
+            } else {
+              sh = img.width / slotAspect;
+              sy = (img.height - sh) / 2;
+            }
+            previewCtx.drawImage(img, sx, sy, sw, sh, x, y, slotW, slotH);
+          }
+        } else {
+          previewCtx.fillStyle = 'rgba(0,0,0,0.06)';
+          previewCtx.fillRect(x, y, slotW, slotH);
+        }
+      }
+
+      // 4. Draw Footer Caption & Date Stamp
+      const captionText = document.getElementById('frameCaptionInput').value.trim();
+      const showDate = document.getElementById('toggleDateCheckbox').checked;
+      const dateText = document.getElementById('frameDateInput').value.trim();
+
+      const footerCenterY = m.height - m.footerHeight / 2;
+      previewCtx.fillStyle = theme.text;
+      previewCtx.textAlign = 'center';
+      previewCtx.textBaseline = 'middle';
+
+      let fontFamily = 'Inter, sans-serif';
+      if (state.captionFont === 'cute') fontFamily = 'Quicksand, sans-serif';
+      if (state.captionFont === 'serif') fontFamily = '"Playfair Display", Georgia, serif';
+
+      const mainFontSize = state.layoutMode === 'strip4' ? 30 : 36;
+      const dateFontSize = state.layoutMode === 'strip4' ? 20 : 24;
+
+      if (captionText && showDate && dateText) {
+        previewCtx.font = `700 ${mainFontSize}px ${fontFamily}`;
+        previewCtx.fillText(captionText, m.width / 2, footerCenterY - 18);
+
+        previewCtx.globalAlpha = 0.72;
+        previewCtx.font = `600 ${dateFontSize}px Inter, sans-serif`;
+        previewCtx.fillText(dateText, m.width / 2, footerCenterY + 22);
+        previewCtx.globalAlpha = 1.0;
+      } else if (captionText) {
+        previewCtx.font = `700 ${mainFontSize}px ${fontFamily}`;
+        previewCtx.fillText(captionText, m.width / 2, footerCenterY);
+      } else if (showDate && dateText) {
+        previewCtx.globalAlpha = 0.8;
+        previewCtx.font = `600 ${dateFontSize}px Inter, sans-serif`;
+        previewCtx.fillText(dateText, m.width / 2, footerCenterY);
+        previewCtx.globalAlpha = 1.0;
+      }
+
+      // 5. Bake Interactive Stickers when exporting PNG
+      if (includeStickersOnCanvas) {
+        const baseStickerPx = m.width * 0.14;
+        state.stickers.forEach(st => {
+          const px = (st.xPct / 100) * m.width;
+          const py = (st.yPct / 100) * m.height;
+          previewCtx.save();
+          previewCtx.translate(px, py);
+          previewCtx.rotate((st.rotation * Math.PI) / 180);
+          previewCtx.scale(st.scale, st.scale);
+          previewCtx.font = `${baseStickerPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+          previewCtx.textAlign = 'center';
+          previewCtx.textBaseline = 'middle';
+          previewCtx.fillText(st.emoji, 0, 0);
+          previewCtx.restore();
+        });
+      }
+    }
+
+    /**
+     * =========================================================================
+     * INTERACTIVE STICKER SYSTEM (ADD, DRAG, SCALE, ROTATE, DELETE)
+     * =========================================================================
+     */
+    function renderStickerPalette() {
+      const palette = document.getElementById('stickerPalette');
+      palette.innerHTML = STICKERS.map(emoji => `
+        <button onclick="addSticker('${emoji}')"
+          class="aspect-square rounded-xl bg-pink-50/70 hover:bg-pink-100 border border-pink-100 flex items-center justify-center text-2xl hover:scale-110 active:scale-95 transition">
+          ${emoji}
+        </button>
+      `).join('');
+    }
+
+    function addSticker(emoji) {
+      const id = 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      // Slight random offset around center so stacked stickers are visible
+      const jitterX = (Math.random() - 0.5) * 16;
+      const jitterY = (Math.random() - 0.5) * 16;
+
+      state.stickers.push({
+        id,
+        emoji,
+        xPct: 50 + jitterX,
+        yPct: 45 + jitterY,
+        scale: 1,
+        rotation: 0
+      });
+      state.selectedStickerId = id;
+      renderStickersDOM();
+    }
+
+    function renderStickersDOM() {
+      stickerLayer.innerHTML = '';
+      const controlBar = document.getElementById('stickerControlBar');
+
+      if (state.selectedStickerId && state.stickers.some(s => s.id === state.selectedStickerId)) {
+        controlBar.classList.remove('hidden');
+      } else {
+        state.selectedStickerId = null;
+        controlBar.classList.add('hidden');
+      }
+
+      const stageRect = stickerLayer.getBoundingClientRect();
+      const fontSizePx = (stageRect.width || 280) * 0.14;
+
+      state.stickers.forEach(st => {
+        const isSelected = st.id === state.selectedStickerId;
+        const el = document.createElement('div');
+        el.className = `sticker-node absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center leading-none ${isSelected ? 'ring-2 ring-brand-500 ring-dashed rounded-xl bg-white/25' : ''}`;
+        el.style.left = `${st.xPct}%`;
+        el.style.top = `${st.yPct}%`;
+        el.style.fontSize = `${fontSizePx}px`;
+        el.style.transform = `translate(-50%, -50%) rotate(${st.rotation}deg) scale(${st.scale})`;
+        el.textContent = st.emoji;
+
+        // Pointer drag handling (supports both Mouse & Touch)
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.selectedStickerId = st.id;
+          renderStickersDOM();
+
+          const parentRect = stickerLayer.getBoundingClientRect();
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const origXPct = st.xPct;
+          const origYPct = st.yPct;
+
+          const onPointerMove = (moveEvent) => {
+            const dx = moveEvent.clientX - startX;
+            const dy = moveEvent.clientY - startY;
+            const newXPct = Math.max(4, Math.min(96, origXPct + (dx / parentRect.width) * 100));
+            const newYPct = Math.max(3, Math.min(97, origYPct + (dy / parentRect.height) * 100));
+            st.xPct = newXPct;
+            st.yPct = newYPct;
+
+            // Update DOM node smoothly without full re-render
+            const activeNode = stickerLayer.querySelector(`[data-sticker-id="${st.id}"]`);
+            if (activeNode) {
+              activeNode.style.left = `${newXPct}%`;
+              activeNode.style.top = `${newYPct}%`;
+            }
+          };
+
+          const onPointerUp = () => {
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+          };
+
+          window.addEventListener('pointermove', onPointerMove);
+          window.addEventListener('pointerup', onPointerUp);
+        });
+
+        el.setAttribute('data-sticker-id', st.id);
+        stickerLayer.appendChild(el);
+      });
+    }
+
+    // Deselect sticker when clicking empty stage area
+    stickerLayer.addEventListener('pointerdown', (e) => {
+      if (e.target === stickerLayer) {
+        state.selectedStickerId = null;
+        renderStickersDOM();
+      }
+    });
+
+    function adjustSelectedSticker(prop, delta) {
+      const st = state.stickers.find(s => s.id === state.selectedStickerId);
+      if (!st) return;
+      if (prop === 'scale') {
+        st.scale = Math.max(0.4, Math.min(2.6, +(st.scale + delta).toFixed(2)));
+      } else if (prop === 'rotate') {
+        st.rotation = (st.rotation + delta) % 360;
+      }
+      renderStickersDOM();
+    }
+
+    function deleteSelectedSticker() {
+      if (!state.selectedStickerId) return;
+      state.stickers = state.stickers.filter(s => s.id !== state.selectedStickerId);
+      state.selectedStickerId = null;
+      renderStickersDOM();
+    }
+
+    function clearAllStickers() {
+      state.stickers = [];
+      state.selectedStickerId = null;
+      renderStickersDOM();
+    }
+
+    // Recalculate sticker font size on window resize
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('editView').classList.contains('hidden')) {
+        renderStickersDOM();
+      }
+    });
+
+    /**
+     * =========================================================================
+     * HIGH-RESOLUTION PNG EXPORT
+     * =========================================================================
+     */
+    async function downloadHighResPhotostrip() {
+      if (state.capturedPhotos.length === 0) {
+        showToast('Chưa có ảnh để tải xuống!', 'warning');
+        return;
+      }
+
+      showToast('Đang xuất ảnh chất lượng cao...', 'info');
+
+      // Render canvas WITH baked stickers
+      await renderPhotostripCanvas(true);
+
+      const dataUrl = previewCanvas.toDataURL('image/png', 1.0);
+      const link = document.createElement('a');
+      const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      link.download = `Life4Cuts-Photobooth-${timestamp}.png`;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // Re-render canvas WITHOUT baked stickers so DOM stickers don't double-display
+      await renderPhotostripCanvas(false);
+      showToast('✨ Tải ảnh xuống thành công!', 'success');
+    }
+  </script>
+</body>
+</html>
